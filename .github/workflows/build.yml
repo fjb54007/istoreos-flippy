@@ -1,0 +1,44 @@
+name: Build iStoreOS with Flippy 5.15.158
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Latest iStoreOS Rootfs
+        run: |
+          mkdir -p openwrt/bin/targets/armsr/armv8
+          cd openwrt/bin/targets/armsr/armv8
+          LATEST_FILE=$(curl -sL https://koolcenter.com | grep -oE 'istoreos-[0-9\.]+-[0-9]+-armsr-armv8-rootfs\.tar\.gz' | sort -V | tail -n 1)
+          echo "Downloading: $LATEST_FILE"
+          wget -q "https://koolcenter.com${LATEST_FILE}" -O openwrt-armsr-armv8-generic-rootfs.tar.gz
+          ls -lh
+
+      - name: Package OpenWrt Firmware
+        id: package
+        uses: ophub/flippy-openwrt-actions@main
+        with:
+          mode: flippy
+          openwrt_path: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
+          # 【唯一需要修改的地方】：填你的具体机型，如 s905d (N1), s905x3, s922x, rk3399 等
+          soc: s905d
+          kernel_repo: ophub/kernel
+          kernel_version: 5.15.158
+          auto_kernel: false
+          builder_size: 512/2048
+
+      - name: Upload Firmware to Release
+        uses: softprops/action-gh-release@v2
+        if: steps.package.outputs.status == 'success'
+        with:
+          tag_name: iStoreOS-5.15.158-${{ github.run_number }}
+          name: iStoreOS (Kernel 5.15.158) #${{ github.run_number }}
+          files: ${{ steps.package.outputs.packaged_path }}/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
