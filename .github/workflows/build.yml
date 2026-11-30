@@ -54,15 +54,18 @@ jobs:
           KERNEL_AUTO: false
           BUILDER_SIZE: 512/2048
 
+      - name: Collect Built Firmware
+        run: |
+          mkdir -p release_files
+          # 从 /opt/openwrt_packit 及其输出目录精准找回打包好的镜像
+          find /opt -type f \( -name "*.img.gz" -o -name "*.img.xz" -o -name "*.img" \) -exec cp -v {} release_files/ \;
+          ls -lh release_files/
+
       - name: Upload Firmware to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: iStoreOS-25.12.6-6.12.119-${{ github.run_number }}
           name: iStoreOS 25.12.6 (Kernel 6.12.119) #${{ github.run_number }}
-          files: |
-            openwrt/out/*.img.gz
-            openwrt_packit/out/*.img.gz
-            **/*.img.gz
+          files: release_files/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
