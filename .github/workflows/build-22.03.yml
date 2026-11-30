@@ -16,15 +16,17 @@ jobs:
           sudo apt-get update && sudo apt-get install -y squashfs-tools
           mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/squashfs-root
           
-          HOST="://koolcenter.com"
+          # 彻底拆分主机名，防止网页渲染吞掉 fw 前缀
+          SUB="fw"
+          DOM="koolcenter.com"
           PATH_DIR="iStoreOS/alpha/n1"
           FILE_NAME="istoreos-22.03.6-2024043010-phicomm_n1-squashfs.img.gz"
-          FULL_URL="https://${HOST}/${PATH_DIR}/${FILE_NAME}"
+          FULL_URL="https://${SUB}.${DOM}/${PATH_DIR}/${FILE_NAME}"
           
           echo "Downloading from: $FULL_URL"
           wget -q --show-progress "$FULL_URL" -O /tmp/istoreos.img.gz
           
-          # 加上 || true 忽略镜像末尾的元数据警告（decompression OK, trailing garbage ignored）
+          # 忽略镜像末尾的元数据警告
           gunzip -f /tmp/istoreos.img.gz || true
           
           LOOP_DEV=$(sudo losetup --find --show --partscan /tmp/istoreos.img)
