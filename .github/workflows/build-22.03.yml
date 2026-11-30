@@ -1,51 +1,29 @@
-name: Build iStoreOS 22.03.6 with Flippy 5.15.158
+name: Build Dual iStoreOS (22.03.6 & 24.10.8) with Flippy 5.15.158
 
 on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build_2203:
+    name: Build iStoreOS 22.03.6 + 5.15.158
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download & Extract iStoreOS 22.03.6 Rootfs
+      - uses: actions/checkout@v4
+      - name: Extract 22.03.6 Rootfs
         run: |
           sudo apt-get update && sudo apt-get install -y squashfs-tools
-          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/squashfs-root
-          
-          SUB="fw"
-          DOM="koolcenter.com"
-          PATH_DIR="iStoreOS/alpha/n1"
-          FILE_NAME="istoreos-22.03.6-2024043010-phicomm_n1-squashfs.img.gz"
-          FULL_URL="https://${SUB}.${DOM}/${PATH_DIR}/${FILE_NAME}"
-          
-          wget -q --show-progress "$FULL_URL" -O /tmp/istoreos.img.gz
-          gunzip -f /tmp/istoreos.img.gz || true
-          
-          LOOP_DEV=$(sudo losetup --find --show --partscan /tmp/istoreos.img)
+          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/sq /tmp/clean
+          wget -q "https://fw.koolcenter.com/iStoreOS/alpha/n1/istoreos-22.03.6-2024043010-phicomm_n1-squashfs.img.gz" -O /tmp/os.img.gz
+          gunzip -f /tmp/os.img.gz || true
+          LOOP=$(sudo losetup --find --show --partscan /tmp/os.img)
           sleep 2
-          
-          for PART in ${LOOP_DEV}p*; do
-            if sudo unsquashfs -f -d /tmp/squashfs-root "$PART" >/dev/null 2>&1; then
-              echo "Successfully extracted squashfs rootfs from $PART"
-              break
-            fi
-          done
-          
-          # 【关键修复】：清理 N1 实机镜像特有的残留目录与设备节点，避免与 Flippy btrfs 子卷创建冲突
-          sudo rm -rf /tmp/squashfs-root/boot/* /tmp/squashfs-root/rom /tmp/squashfs-root/overlay /tmp/squashfs-root/dev/*
-          
-          # 打包成标准纯净 rootfs.tar.gz
-          sudo tar --numeric-owner -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/squashfs-root .
-          sudo losetup -d "$LOOP_DEV"
-          sudo rm -rf /tmp/istoreos.img /tmp/squashfs-root
-          ls -lh openwrt/bin/targets/armsr/armv8/
-
-      - name: Package OpenWrt Firmware
-        id: package
+          for P in ${LOOP}p*; do sudo unsquashfs -f -d /tmp/sq "$P" >/dev/null 2>&1 && break; done
+          sudo cp -af /tmp/sq/* /tmp/clean/
+          sudo rm -rf /tmp/clean/boot/* /tmp/clean/rom /tmp/clean/overlay /tmp/clean/dev/*
+          sudo chmod 755 /tmp/clean /tmp/clean/etc
+          sudo tar --numeric-owner -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/clean .
+          sudo losetup -d "$LOOP"
+      - name: Package 22.03.6
         uses: ophub/flippy-openwrt-actions@main
         env:
           OPENWRT_ARMSR: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
@@ -55,18 +33,46 @@ jobs:
           KERNEL_VERSION: 5.15.158
           KERNEL_AUTO: false
           BUILDER_SIZE: 512/2048
-
-      - name: Collect Built Firmware
-        run: |
-          mkdir -p release_files
-          find /opt -type f \( -name "*.img.gz" -o -name "*.img.xz" \) -exec cp -v {} release_files/ \;
-          ls -lh release_files/
-
-      - name: Upload Firmware to Release
+      - name: Upload 22.03.6
         uses: softprops/action-gh-release@v2
         with:
           tag_name: iStoreOS-22.03.6-5.15.158-${{ github.run_number }}
           name: iStoreOS 22.03.6 (Kernel 5.15.158) #${{ github.run_number }}
-          files: release_files/*
+          files: /opt/openwrt_packit/out/*.img.*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build_2410:
+    name: Build iStoreOS 24.10.8 + 5.15.158
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract 24.10.8 Rootfs
+        run: |
+          sudo apt-get update && sudo apt-get install -y squashfs-tools
+          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/sq
+          wget -q "https://fw20.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz" -O /tmp/os.img.gz
+          gunzip -f /tmp/os.img.gz || true
+          LOOP=$(sudo losetup --find --show --partscan /tmp/os.img)
+          sleep 2
+          for P in ${LOOP}p*; do sudo unsquashfs -f -d /tmp/sq "$P" >/dev/null 2>&1 && break; done
+          sudo tar -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/sq .
+          sudo losetup -d "$LOOP"
+      - name: Package 24.10.8
+        uses: ophub/flippy-openwrt-actions@main
+        env:
+          OPENWRT_ARMSR: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
+          PACKAGE_SOC: s905d
+          KERNEL_REPO: ophub/kernel
+          KERNEL_TAGS: flippy
+          KERNEL_VERSION: 5.15.158
+          KERNEL_AUTO: false
+          BUILDER_SIZE: 512/2048
+      - name: Upload 24.10.8
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: iStoreOS-24.10.8-5.15.158-${{ github.run_number }}
+          name: iStoreOS 24.10.8 (Kernel 5.15.158) #${{ github.run_number }}
+          files: /opt/openwrt_packit/out/*.img.*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
