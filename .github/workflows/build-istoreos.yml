@@ -1,0 +1,64 @@
+name: Build iStoreOS N1 (Via Official Docker)
+
+on:
+  workflow_dispatch:
+    inputs:
+      istoreos_tag:22.03
+        description: 'iStoreOS Docker 标签 (最新填 latest，22.03养老版填 22.03)'
+        required: true
+        default: 'latest'
+      kernel_version:5.15.158
+        description: 'Flippy 内核版本 (配合 latest 填 6.12.y，配合 22.03 填 5.15.158)'
+        required: true
+        default: '6.12.y'
+      kernel_auto:false
+        description: '是否自动拉取该系列最新内核 (填具体版本号如 5.15.158 时改为 false)'
+        required: true
+        default: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Export standard rootfs from iStoreOS Docker
+        run: |
+          mkdir -p openwrt/bin/targets/armsr/armv8
+          
+          echo "正在拉取官方 ARM64 镜像: linkease/istoreos:${{ github.event.inputs.istoreos_tag }}"
+          docker pull --platform linux/arm64 linkease/istoreos:${{ github.event.inputs.istoreos_tag }}
+          
+          CONTAINER_ID=$(docker create --platform linux/arm64 linkease/istoreos:${{ github.event.inputs.istoreos_tag }})
+          docker export ${CONTAINER_ID} | gzip > openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz
+          docker rm ${CONTAINER_ID}
+          
+          ls -lh openwrt/bin/targets/armsr/armv8/
+
+      - name: Package OpenWrt Firmware
+        id: package
+        uses: ophub/flippy-openwrt-actions@main
+        with:
+          openwrt_path: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
+          openwrt_board: s905d
+          kernel_repo: ophub/kernel
+          kernel_version: ${{ github.event.inputs.kernel_version }}
+          kernel_auto: ${{ github.event.inputs.kernel_auto }}
+          firmware_size: 2048
+
+      - name: Upload Firmware to Release
+        uses: softprops/action-gh-release@v2
+        if: steps.package.outputs.packaged_status == 'success'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: iStoreOS-N1-${{ github.event.inputs.istoreos_tag }}-${{ steps.package.outputs.packaged_outputdate }}
+          name: iStoreOS N1 (${{ github.event.inputs.istoreos_tag }} / ${{ steps.package.outputs.packaged_outputdate }})
+          files: ${{ steps.package.outputs.packaged_outputpath }}/*
