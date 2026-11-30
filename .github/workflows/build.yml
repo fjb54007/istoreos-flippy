@@ -11,36 +11,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download Latest iStoreOS Rootfs
+      - name: Download & Extract iStoreOS Rootfs from IMG
         run: |
-          mkdir -p openwrt/bin/targets/armsr/armv8
-          cd openwrt/bin/targets/armsr/armv8
+          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/mnt
           
-          # 通过 GitHub API 直接获取最新构建的 iStoreOS armsr-armv8 rootfs 压缩包直链
-          DOWNLOAD_URL=$(curl -sL "https://github.com" | grep -oE '"browser_download_url":\s*"[^"]+armsr-armv8[^"]+rootfs\.tar\.gz"' | head -n 1 | cut -d '"' -f 4)
+          # 1. 直接下载你提供的有效 iStoreOS 25.12.6 官方镜像
+          echo "Downloading official iStoreOS 25.12.6 image..."
+          wget -q --show-progress "https://koolcenter.com" -O /tmp/istoreos.img.gz
           
-          # 备用源：如果第一个源无匹配，自动切换至另一个持续更新的构建源
-          if [ -z "$DOWNLOAD_URL" ]; then
-            DOWNLOAD_URL=$(curl -sL "https://github.com" | grep -oE '"browser_download_url":\s*"[^"]+armsr-armv8[^"]+rootfs\.tar\.gz"' | head -n 1 | cut -d '"' -f 4)
-          fi
-
-          echo "Target URL: $DOWNLOAD_URL"
-          wget -q --show-progress "$DOWNLOAD_URL" -O openwrt-armsr-armv8-generic-rootfs.tar.gz
+          # 2. 解压并挂载镜像提取纯净 rootfs.tar.gz
+          gunzip /tmp/istoreos.img.gz
+          LOOP_DEV=$(sudo losetup --find --show --partscan /tmp/istoreos.img)
+          echo "Loop device: $LOOP_DEV"
+          sleep 2
           
-          # 校验文件必须大于 20MB，确保是真正的系统镜像包
-          FILE_SIZE=$(stat -c%s "openwrt-armsr-armv8-generic-rootfs.tar.gz" 2>/dev/null || echo 0)
-          echo "Downloaded file size: $FILE_SIZE bytes"
-          if [ "$FILE_SIZE" -lt 20971520 ]; then
-            echo "Error: Failed to download valid rootfs.tar.gz!"
-            exit 1
-          fi
+          # 自动识别最大的根文件系统分区并挂载
+          ROOT_PART=$(lsblk -ln -o NAME,SIZE "$LOOP_DEV" | grep -v "^$(basename $LOOP_DEV) " | sort -k2 -h | tail -n 1 | awk '{print "/dev/"$1}')
+          echo "Mounting root partition: $ROOT_PART"
+          sudo mount -o ro "$ROOT_PART" /tmp/mnt
+          
+          # 3. 打包成 Flippy 脚本识别的标准 rootfs.tar.gz
+          sudo tar -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/mnt .
+          sudo umount /tmp/mnt
+          sudo losetup -d "$LOOP_DEV"
+          rm -f /tmp/istoreos.img
+          
+          ls -lh openwrt/bin/targets/armsr/armv8/
 
       - name: Package OpenWrt Firmware
         id: package
         uses: ophub/flippy-openwrt-actions@main
         env:
           OPENWRT_ARMSR: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
-          # 【唯一需要核对的地方】：填你的设备代号，如 s905d (N1), s905x3, s922x, rk3399 等
+          # 【唯一需要核对的地方】：填你的具体机型，如 s905d (N1), s905x3, s922x, rk3399 等
           PACKAGE_SOC: s905d
           KERNEL_REPO: ophub/kernel
           KERNEL_TAGS: flippy
@@ -52,8 +55,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: steps.package.outputs.status == 'success'
         with:
-          tag_name: iStoreOS-6.12.119-${{ github.run_number }}
-          name: iStoreOS 25.12 (Kernel 6.12.119) #${{ github.run_number }}
+          tag_name: iStoreOS-25.12.6-6.12.119-${{ github.run_number }}
+          name: iStoreOS 25.12.6 (Kernel 6.12.119) #${{ github.run_number }}
           files: ${{ steps.package.outputs.packaged_path }}/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
