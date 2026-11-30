@@ -56,10 +56,13 @@ jobs:
 
       - name: Upload Firmware to Release
         uses: softprops/action-gh-release@v2
-        if: steps.package.outputs.status == 'success'
         with:
           tag_name: iStoreOS-25.12.6-6.12.119-${{ github.run_number }}
           name: iStoreOS 25.12.6 (Kernel 6.12.119) #${{ github.run_number }}
-          files: ${{ steps.package.outputs.packaged_path }}/*
+          files: |
+            openwrt/out/*.img.gz
+            openwrt_packit/out/*.img.gz
+            **/*.img.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
