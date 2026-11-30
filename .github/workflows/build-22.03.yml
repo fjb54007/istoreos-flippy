@@ -16,8 +16,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y squashfs-tools
           mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/squashfs-root
           
-          # 分段拼接 alpha/n1 目录下的 22.03.6 镜像直链
-          HOST="fw.koolcenter.com"
+          HOST="://koolcenter.com"
           PATH_DIR="iStoreOS/alpha/n1"
           FILE_NAME="istoreos-22.03.6-2024043010-phicomm_n1-squashfs.img.gz"
           FULL_URL="https://${HOST}/${PATH_DIR}/${FILE_NAME}"
@@ -25,8 +24,9 @@ jobs:
           echo "Downloading from: $FULL_URL"
           wget -q --show-progress "$FULL_URL" -O /tmp/istoreos.img.gz
           
-          # 解压并提取纯净 squashfs 根文件系统
-          gunzip /tmp/istoreos.img.gz
+          # 加上 || true 忽略镜像末尾的元数据警告（decompression OK, trailing garbage ignored）
+          gunzip -f /tmp/istoreos.img.gz || true
+          
           LOOP_DEV=$(sudo losetup --find --show --partscan /tmp/istoreos.img)
           sleep 2
           
@@ -57,7 +57,6 @@ jobs:
       - name: Collect Built Firmware
         run: |
           mkdir -p release_files
-          # 仅收集 .img.gz 成品固件，过滤掉多余的 4MB bootloader 杂项
           find /opt -type f -name "*.img.gz" -exec cp -v {} release_files/ \;
           ls -lh release_files/
 
