@@ -28,7 +28,8 @@ jobs:
       - name: Download and extract iStoreOS rootfs
         run: |
           mkdir -p /tmp/istoreos
-          sudo mkdir -p /mnt/img /mnt/rootfs
+          sudo mkdir -p /mnt/img
+          sudo rm -rf /mnt/rootfs
           mkdir -p openwrt/bin/targets/armsr/armv8
 
           echo "正在下载指定的固件直链: ${{ github.event.inputs.istoreos_url }}"
@@ -39,8 +40,9 @@ jobs:
           sudo mount -o ro ${LOOP_DEV}p2 /mnt/img
 
           if [ -f /mnt/img/rootfs.img ]; then
-            sudo unsquashfs -f -d /mnt/rootfs /mnt/img/rootfs.img
+            sudo unsquashfs -d /mnt/rootfs /mnt/img/rootfs.img
           else
+            sudo mkdir -p /mnt/rootfs
             sudo cp -a /mnt/img/. /mnt/rootfs/
           fi
 
