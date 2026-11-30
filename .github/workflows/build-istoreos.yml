@@ -3,18 +3,18 @@ name: Build iStoreOS N1 (Via Official Docker)
 on:
   workflow_dispatch:
     inputs:
-      istoreos_tag:22.03
+      istoreos_tag:
         description: 'iStoreOS Docker 标签 (最新填 latest，22.03养老版填 22.03)'
         required: true
-        default: 'latest'
+        default: '22.03'
       kernel_version:5.15.158
         description: 'Flippy 内核版本 (配合 latest 填 6.12.y，配合 22.03 填 5.15.158)'
         required: true
-        default: '6.12.y'
+        default: '5.15.158'
       kernel_auto:false
         description: '是否自动拉取该系列最新内核 (填具体版本号如 5.15.158 时改为 false)'
         required: true
-        default: 'true'
+        default: 'false'
 
 jobs:
   build:
