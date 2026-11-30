@@ -15,9 +15,9 @@ jobs:
         run: |
           mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/mnt
           
-          # 1. 直接下载你提供的有效 iStoreOS 25.12.6 官方镜像
+          # 1. 下载你提供的 fw20 节点 iStoreOS 25.12.6 官方镜像
           echo "Downloading official iStoreOS 25.12.6 image..."
-          wget -q --show-progress "https://koolcenter.com" -O /tmp/istoreos.img.gz
+          wget -q --show-progress "https://fw20.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz" -O /tmp/istoreos.img.gz
           
           # 2. 解压并挂载镜像提取纯净 rootfs.tar.gz
           gunzip /tmp/istoreos.img.gz
