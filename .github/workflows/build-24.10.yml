@@ -3,6 +3,10 @@ name: Build iStoreOS 22.03 (5.15.158)
 on:
   workflow_dispatch:
     inputs:
+      istoreos_url:
+        description: '请粘贴你复制的 iStoreOS 22.03 .img.gz 完整直链'
+        required: true
+        default: ''
       kernel_version:
         description: 'Flippy 内核版本'
         required: true
@@ -19,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools fdisk kpartx gzip tar wget curl
+          sudo apt-get install -y squashfs-tools fdisk kpartx gzip tar wget
 
       - name: Download and extract iStoreOS rootfs
         run: |
@@ -27,12 +31,9 @@ jobs:
           sudo mkdir -p /mnt/img /mnt/rootfs
           mkdir -p openwrt/bin/targets/armsr/armv8
 
-          echo "自动检索 r5s 目录下的 22.03 固件直链..."
-          FILE_NAME=$(curl -s https://koolcenter.com | grep -oE 'istoreos-22\.03\.[0-9]+-[0-9]+-r5s-squashfs-combined\.img\.gz' | head -n 1)
-          FULL_URL="https://koolcenter.com${FILE_NAME}"
-          echo "匹配到直链: ${FULL_URL}"
-
-          wget -O /tmp/istoreos/istoreos.img.gz "${FULL_URL}"
+          echo "正在下载指定的固件直链: ${{ github.event.inputs.istoreos_url }}"
+          wget -O /tmp/istoreos/istoreos.img.gz "${{ github.event.inputs.istoreos_url }}"
+          ls -lh /tmp/istoreos/istoreos.img.gz
           gzip -d /tmp/istoreos/istoreos.img.gz
 
           LOOP_DEV=$(sudo losetup -fP --show /tmp/istoreos/istoreos.img)
