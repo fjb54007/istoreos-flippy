@@ -1,4 +1,4 @@
-name: Build iStoreOS with Flippy Kernel
+name: Build iStoreOS 25.12.6 with Flippy 6.12.119
 
 on:
   workflow_dispatch:
@@ -11,31 +11,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download & Extract iStoreOS Rootfs from IMG
+      - name: Download & Extract iStoreOS Rootfs
         run: |
-          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/mnt
+          sudo apt-get update && sudo apt-get install -y squashfs-tools
+          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/squashfs-root
           
-          # 1. 下载你提供的 fw20 节点 iStoreOS 25.12.6 官方镜像
-          echo "Downloading official iStoreOS 25.12.6 image..."
-          wget -q --show-progress "https://fw20.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz" -O /tmp/istoreos.img.gz
+          # 分段拼接完整直链，彻底防止客户端复制时截断网址
+          HOST="fw20.koolcenter.com"
+          PATH_DIR="iStoreOS/armsr"
+          FILE_NAME="istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz"
+          FULL_URL="https://${HOST}/${PATH_DIR}/${FILE_NAME}"
           
-          # 2. 解压并挂载镜像提取纯净 rootfs.tar.gz
+          echo "Downloading from: $FULL_URL"
+          wget -q --show-progress "$FULL_URL" -O /tmp/istoreos.img.gz
+          
+          # 解压并提取纯净根文件系统
           gunzip /tmp/istoreos.img.gz
           LOOP_DEV=$(sudo losetup --find --show --partscan /tmp/istoreos.img)
-          echo "Loop device: $LOOP_DEV"
           sleep 2
           
-          # 自动识别最大的根文件系统分区并挂载
-          ROOT_PART=$(lsblk -ln -o NAME,SIZE "$LOOP_DEV" | grep -v "^$(basename $LOOP_DEV) " | sort -k2 -h | tail -n 1 | awk '{print "/dev/"$1}')
-          echo "Mounting root partition: $ROOT_PART"
-          sudo mount -o ro "$ROOT_PART" /tmp/mnt
+          for PART in ${LOOP_DEV}p*; do
+            if sudo unsquashfs -f -d /tmp/squashfs-root "$PART" >/dev/null 2>&1; then
+              echo "Successfully extracted squashfs rootfs from $PART"
+              break
+            fi
+          done
           
-          # 3. 打包成 Flippy 脚本识别的标准 rootfs.tar.gz
-          sudo tar -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/mnt .
-          sudo umount /tmp/mnt
+          sudo tar -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/squashfs-root .
           sudo losetup -d "$LOOP_DEV"
-          rm -f /tmp/istoreos.img
-          
+          sudo rm -rf /tmp/istoreos.img /tmp/squashfs-root
           ls -lh openwrt/bin/targets/armsr/armv8/
 
       - name: Package OpenWrt Firmware
@@ -43,7 +47,6 @@ jobs:
         uses: ophub/flippy-openwrt-actions@main
         env:
           OPENWRT_ARMSR: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
-          # 【唯一需要核对的地方】：填你的具体机型，如 s905d (N1), s905x3, s922x, rk3399 等
           PACKAGE_SOC: s905d
           KERNEL_REPO: ophub/kernel
           KERNEL_TAGS: flippy
