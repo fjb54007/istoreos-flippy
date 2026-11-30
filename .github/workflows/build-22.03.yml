@@ -16,17 +16,13 @@ jobs:
           sudo apt-get update && sudo apt-get install -y squashfs-tools
           mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/squashfs-root
           
-          # 彻底拆分主机名，防止网页渲染吞掉 fw 前缀
           SUB="fw"
           DOM="koolcenter.com"
           PATH_DIR="iStoreOS/alpha/n1"
           FILE_NAME="istoreos-22.03.6-2024043010-phicomm_n1-squashfs.img.gz"
           FULL_URL="https://${SUB}.${DOM}/${PATH_DIR}/${FILE_NAME}"
           
-          echo "Downloading from: $FULL_URL"
           wget -q --show-progress "$FULL_URL" -O /tmp/istoreos.img.gz
-          
-          # 忽略镜像末尾的元数据警告
           gunzip -f /tmp/istoreos.img.gz || true
           
           LOOP_DEV=$(sudo losetup --find --show --partscan /tmp/istoreos.img)
@@ -39,7 +35,11 @@ jobs:
             fi
           done
           
-          sudo tar -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/squashfs-root .
+          # 【关键修复】：清理 N1 实机镜像特有的残留目录与设备节点，避免与 Flippy btrfs 子卷创建冲突
+          sudo rm -rf /tmp/squashfs-root/boot/* /tmp/squashfs-root/rom /tmp/squashfs-root/overlay /tmp/squashfs-root/dev/*
+          
+          # 打包成标准纯净 rootfs.tar.gz
+          sudo tar --numeric-owner -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/squashfs-root .
           sudo losetup -d "$LOOP_DEV"
           sudo rm -rf /tmp/istoreos.img /tmp/squashfs-root
           ls -lh openwrt/bin/targets/armsr/armv8/
@@ -59,7 +59,7 @@ jobs:
       - name: Collect Built Firmware
         run: |
           mkdir -p release_files
-          find /opt -type f -name "*.img.gz" -exec cp -v {} release_files/ \;
+          find /opt -type f \( -name "*.img.gz" -o -name "*.img.xz" \) -exec cp -v {} release_files/ \;
           ls -lh release_files/
 
       - name: Upload Firmware to Release
