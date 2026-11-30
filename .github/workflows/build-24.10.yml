@@ -33,7 +33,6 @@ jobs:
 
           echo "正在下载指定的固件直链: ${{ github.event.inputs.istoreos_url }}"
           wget -O /tmp/istoreos/istoreos.img.gz "${{ github.event.inputs.istoreos_url }}"
-          ls -lh /tmp/istoreos/istoreos.img.gz
           gzip -d /tmp/istoreos/istoreos.img.gz || true
 
           LOOP_DEV=$(sudo losetup -fP --show /tmp/istoreos/istoreos.img)
@@ -45,7 +44,7 @@ jobs:
             sudo cp -a /mnt/img/. /mnt/rootfs/
           fi
 
-          sudo mkdir -p /mnt/rootfs/{dev,proc,sys,tmp,run,mnt,overlay}
+          sudo mkdir -p /mnt/rootfs/dev /mnt/rootfs/proc /mnt/rootfs/sys /mnt/rootfs/tmp /mnt/rootfs/run /mnt/rootfs/mnt /mnt/rootfs/overlay
 
           cd /mnt/rootfs
           sudo tar --numeric-owner -czf $GITHUB_WORKSPACE/openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz .
