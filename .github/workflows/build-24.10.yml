@@ -1,0 +1,47 @@
+name: Build iStoreOS 24.10.8 with Flippy 6.12.119
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract 24.10.8 Rootfs
+        run: |
+          sudo apt-get update && sudo apt-get install -y squashfs-tools
+          mkdir -p openwrt/bin/targets/armsr/armv8 /tmp/sq
+          SUB="fw"
+          DOM="koolcenter.com"
+          PATH_DIR="iStoreOS/armsr"
+          FILE_NAME="istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz"
+          wget -q "https://${SUB}.${DOM}/${PATH_DIR}/${FILE_NAME}" -O /tmp/os.img.gz
+          gunzip -f /tmp/os.img.gz || true
+          LOOP=$(sudo losetup --find --show --partscan /tmp/os.img)
+          sleep 2
+          for P in ${LOOP}p*; do sudo unsquashfs -f -d /tmp/sq "$P" >/dev/null 2>&1 && break; done
+          sudo tar -czf openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz -C /tmp/sq .
+          sudo losetup -d "$LOOP"
+      - name: Package 24.10.8
+        uses: ophub/flippy-openwrt-actions@main
+        env:
+          OPENWRT_ARMSR: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
+          PACKAGE_SOC: s905d
+          KERNEL_REPO: ophub/kernel
+          KERNEL_TAGS: flippy
+          KERNEL_VERSION: 6.12.119
+          KERNEL_AUTO: false
+          BUILDER_SIZE: 512/2048
+      - name: Collect Firmware
+        run: |
+          mkdir -p release_files
+          find /opt -type f \( -name "*.img.gz" -o -name "*.img.xz" \) -exec cp -v {} release_files/ \;
+          ls -lh release_files/
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: iStoreOS-24.10.8-6.12.119-${{ github.run_number }}
+          name: iStoreOS 24.10.8 (Kernel 6.12.119) #${{ github.run_number }}
+          files: release_files/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
