@@ -3,11 +3,11 @@ name: Build iStoreOS for N1 (s905d)
 on:
   workflow_dispatch:
     inputs:
-      istoreos_url:https://fw20.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz
+      istoreos_url:
         description: 'iStoreOS 官方 armsr-squashfs-combined-efi.img.gz 下载直链'
         required: true
         default: 'https://koolcenter.com'
-      kernel_version:6.12.119
+      kernel_version:
         description: 'Flippy 内核系列 (例如: 6.12.y 或 6.18.y)'
         required: true
         default: '6.12.y_6.18.y'
